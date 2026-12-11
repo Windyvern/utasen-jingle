@@ -15,7 +15,16 @@ This roadmap traces the evolution of `utasen-jingle` from a tactile manual depar
 
 ---
 
-## Phase 2 — v0.2: Karamel Song Analysis & Chorus Motif Extractor
+## Phase 1.5 — v0.2: Durable Persistence, Standalone Disk Server & Shinkansen Fix *(Implemented)*
+
+- [x] **Shinkansen Sound Bank Fix**: Updated `UT-04` (`Shinkansen Chime`) to use `SC-MALL` (vibraphone + celesta — authentic Tokaido/Sanyo Shinkansen chime timbre), and added `UT-05` (`Platform Arrival Bell`) to showcase `CHIME-PA` tubular bells.
+- [x] **Option 1 — IndexedDB Auto-Save**: Automatic debounced persistence of live edits, last open jingle, Karamel bindings, and uploaded `.sf2` / `.wav` binary assets across page reloads (with automatic migration from v0.1 `localStorage`).
+- [x] **Option 3 — Local Disk Library Server**: Shared `/api/library/*` middleware in `npm run dev` + standalone executable server (`server/libraryServer.mjs`, `npm run start -- --dir <path>`), writing atomic `library.json`, `jingles/<id>.json`, auto-synced `jingles/<id>.mid`, and `samples/*`.
+- [x] **Option 5 Bridge Seam**: Typed `KaramelHostBridge` (`window.__UTASEN_KARAMEL_BRIDGE__`) in `src/core/storageAdapter.ts` so embedding inside a Karamel Utasen `.kpack` connects straight to Karamel's library without UI rewrites.
+
+---
+
+## Phase 2 — v0.3: Karamel Song Analysis & Chorus Motif Extractor
 
 Goal: Connect directly to Karamel's existing per-song artifacts (`song_analysis.json`, `melody.json`, `stems_midi.json`) so composing a song-specific jingle starts from the song's real chorus or signature hook.
 

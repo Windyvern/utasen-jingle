@@ -8,21 +8,39 @@
 
 ```text
 utasen-jingle/
+├── server/
+│   ├── libraryStoreNode.mjs   # Atomic Node.js disk store (library.json, jingles/*.json + *.mid, samples/)
+│   ├── httpHandler.mjs        # Shared `/api/library/*` HTTP middleware (Vite dev + standalone)
+│   └── libraryServer.mjs      # Standalone executable server serving dist/ + /api/library/*
 ├── src/core/
-│   ├── schema.ts        # Versioned JingleDocument, JingleLibraryPack, & Generator plugin seams
-│   ├── soundBanks.ts    # The 4 Japanese train jingle sound families (SH-FM, SC-MALL, IKST-EP, CHIME-PA)
-│   ├── sf2Parser.ts     # Pure-TS SoundFont2 (RIFF/sfbk) parser for custom .sf2 banks
-│   ├── soundEngine.ts   # Hybrid Web Audio engine (smplr samples + FM/mallet synth + SF2 + WAV + PA bus + Offline WAV)
-│   ├── midiCodec.ts     # SMF Type 1 (.mid, 480 TPQ) codec + Karamel melody.json / stems_midi.json bridge
-│   ├── analyzer.ts      # Live Jingle Quality & Fit Evaluator (rule-based critic v0.1)
-│   ├── presets.ts       # 4 original Utasen starter jingles (UT-01..UT-04)
-│   └── libraryStore.ts  # LocalStorage persistence, .utj.json pack export/import, Karamel song.json reader
+│   ├── schema.ts              # Versioned JingleDocument, JingleLibraryPack, & Generator plugin seams
+│   ├── soundBanks.ts          # 4 train jingle sound families (SH-FM, SC-MALL/Shinkansen, IKST-EP, CHIME-PA)
+│   ├── sf2Parser.ts           # Pure-TS SoundFont2 (RIFF/sfbk) parser for custom .sf2 banks
+│   ├── soundEngine.ts         # Hybrid Web Audio engine (smplr + FM/mallet synth + SF2 + WAV + PA bus + Offline WAV)
+│   ├── midiCodec.ts           # SMF Type 1 (.mid, 480 TPQ) codec + Karamel melody.json / stems_midi.json bridge
+│   ├── analyzer.ts            # Live Jingle Quality & Fit Evaluator (rule-based critic)
+│   ├── presets.ts             # 5 original Utasen starter jingles (UT-01..UT-05)
+│   ├── libraryStore.ts        # Pack (.utj.json) & Karamel song.json metadata codecs
+│   ├── idbStorage.ts          # Option 1: Browser IndexedDB store (jingles, assignments, active draft, .sf2/.wav binaries)
+│   └── storageAdapter.ts      # Unified LibraryStorageManager (Option 1 IDB + Option 3 Disk API + Option 5 .kpack seam)
 └── src/components/
     ├── PianoRoll.tsx          # Interactive multi-track piano roll + ghost notes + live keyboard
     ├── SoundBankRack.tsx      # Track mixer, 4 train sound cards, PA acoustics, .sf2/.wav loader
     ├── UtasenPreviewBoard.tsx # Live Utasen departure signage preview + Fit Check panel
     └── LibraryPanel.tsx       # Saved jingles, Karamel song_uid bindings, pack & Karamel JSON bridges
 ```
+
+---
+
+## 0. Layered Persistence Path (Option 1 → Option 3 → Option 5)
+
+`LibraryStorageManager` (`src/core/storageAdapter.ts`) decouples the UI from where files live so the exact same app runs in a static browser, as a standalone desktop executable, or embedded inside a Karamel Utasen `.kpack`:
+
+| Step | Mode | Storage Backend | Portable Folder / Contract |
+|---|---|---|---|
+| **Option 1** | `idb` | Browser **IndexedDB** (`utasen-jingle-db`) | Auto-saves edits (350 ms debounce), last open jingle, assignments, and binary `.sf2`/`.wav` assets. Migrates v0.1 `localStorage` automatically. |
+| **Option 3** | `disk+idb` | Local **`/api/library/*`** server (`server/libraryServer.mjs` or Vite dev middleware) + IDB mirror | Atomic disk layout: `<dir>/library.json`, `<dir>/jingles/<id>.json`, auto-synced `<dir>/jingles/<id>.mid`, `<dir>/samples/*`. Supports `--dir <karamel>/.karamel/jingles`. |
+| **Option 5** | `karamel-kpack` | Karamel host bridge (`window.__UTASEN_KARAMEL_BRIDGE__`) or Karamel backend endpoint | Same `JingleDocument` + `Song.song_uid` binding schema; zero UI changes required when embedded in an Utasen `.kpack`. |
 
 ---
 

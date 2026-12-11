@@ -262,48 +262,93 @@ export const STARTER_JINGLES: JingleDocument[] = [
     ],
   },
 
-  // UT-04: Regal Shinkansen / JR West Tubular Bell arrival chime (F Major, 104 BPM, 2 bars = 4.6s)
+  // UT-04: Warm Shinkansen in-car mallet chime using SC-MALLET lead (F Major, 108 BPM, 3 bars = 6.7s)
   {
     schemaVersion: JINGLE_SCHEMA_VERSION,
     id: "preset-ut04-shinkansen-chime",
     stationCode: "UT-04",
-    title: "新幹線接近 · Shinkansen Fanfare",
-    subtitle: "Resonant tubular bell arrival & departure chime",
-    bpm: 104,
+    title: "新幹線チャイム · Shinkansen Chime",
+    subtitle: "Tokaido/Sanyo style warm SC-MALLET vibraphone & celesta chime",
+    bpm: 108,
     beatsPerBar: 4,
     lengthBars: 3,
     keyRoot: 5, // F
     scale: "major",
-    paProfile: "concourse",
+    paProfile: "platform-pa",
     origin: "manual",
-    tags: ["shinkansen", "chime-pa", "arrival", "fanfare"],
-    updatedAt: "2026-12-11T00:00:00.000Z",
-    tracks: makeStandardTracks("chime-pa", "sc-mallet", "sh-fm", "ikst-ep"),
+    tags: ["shinkansen", "sc-mallet", "arrival", "in-car"],
+    updatedAt: "2026-12-11T01:00:00.000Z",
+    tracks: makeStandardTracks("sc-mallet", "sh-fm", "ikst-ep", "chime-pa"),
     notes: [
-      n("m4-1", "trk-lead", 65, 0.0, 1.0, 0.88),
-      n("m4-2", "trk-lead", 69, 1.0, 1.0, 0.9),
-      n("m4-3", "trk-lead", 72, 2.0, 1.0, 0.94),
-      n("m4-4", "trk-lead", 77, 3.0, 1.5, 0.98),
+      n("m4-1", "trk-lead", 65, 0.0, 0.75, 0.88),
+      n("m4-2", "trk-lead", 69, 0.75, 0.75, 0.9),
+      n("m4-3", "trk-lead", 72, 1.5, 1.0, 0.94),
+      n("m4-4", "trk-lead", 77, 2.5, 1.5, 0.98),
 
-      n("m4-5", "trk-lead", 74, 4.5, 0.75, 0.88),
-      n("m4-6", "trk-lead", 72, 5.25, 0.75, 0.86),
-      n("m4-7", "trk-lead", 69, 6.0, 1.0, 0.9),
-      n("m4-8", "trk-lead", 72, 7.0, 1.0, 0.92),
+      n("m4-5", "trk-lead", 74, 4.0, 0.75, 0.88),
+      n("m4-6", "trk-lead", 72, 4.75, 0.75, 0.86),
+      n("m4-7", "trk-lead", 69, 5.5, 1.0, 0.9),
+      n("m4-8", "trk-lead", 72, 6.5, 1.5, 0.92),
 
       n("m4-9", "trk-lead", 77, 8.0, 3.5, 1.0),
 
-      // Warm celesta/vibe chord support
-      n("m4-h1", "trk-harm", 60, 0.0, 4.0, 0.62),
-      n("m4-h2", "trk-harm", 62, 4.5, 1.5, 0.62),
-      n("m4-h3", "trk-harm", 64, 6.0, 2.0, 0.65),
-      n("m4-h4", "trk-harm", 69, 8.0, 3.5, 0.75),
-      n("m4-h5", "trk-harm", 72, 8.0, 3.5, 0.75),
+      // Warm FM harmonic sheen
+      n("m4-h1", "trk-harm", 60, 0.0, 4.0, 0.6),
+      n("m4-h2", "trk-harm", 62, 4.0, 1.5, 0.6),
+      n("m4-h3", "trk-harm", 64, 5.5, 2.5, 0.64),
+      n("m4-h4", "trk-harm", 69, 8.0, 3.5, 0.72),
+      n("m4-h5", "trk-harm", 72, 8.0, 3.5, 0.72),
 
-      // Low chime bass
-      n("m4-b1", "trk-bass", 53, 0.0, 4.0, 0.72),
-      n("m4-b2", "trk-bass", 58, 4.5, 1.5, 0.7),
-      n("m4-b3", "trk-bass", 48, 6.0, 2.0, 0.74),
-      n("m4-b4", "trk-bass", 53, 8.0, 3.5, 0.82),
+      // Electric grand bass foundation
+      n("m4-b1", "trk-bass", 53, 0.0, 4.0, 0.7),
+      n("m4-b2", "trk-bass", 58, 4.0, 1.5, 0.68),
+      n("m4-b3", "trk-bass", 48, 5.5, 2.5, 0.72),
+      n("m4-b4", "trk-bass", 53, 8.0, 3.5, 0.78),
+
+      // Delicate tubular bell accent on final tonic resolution
+      n("m4-a1", "trk-accent", 77, 8.0, 3.0, 0.52),
+    ],
+  },
+
+  // UT-05: Resonant JR West / Osaka Loop Arrival & Platform Tubular Bell (G Major, 102 BPM, 3 bars = 7.1s)
+  {
+    schemaVersion: JINGLE_SCHEMA_VERSION,
+    id: "preset-ut05-arrival-bell",
+    stationCode: "UT-05",
+    title: "接近チャイム · Platform Arrival Bell",
+    subtitle: "JR West / Osaka Loop resonant tubular bell arrival alert",
+    bpm: 102,
+    beatsPerBar: 4,
+    lengthBars: 3,
+    keyRoot: 7, // G
+    scale: "major",
+    paProfile: "concourse",
+    origin: "manual",
+    tags: ["osaka", "chime-pa", "arrival", "bell"],
+    updatedAt: "2026-12-11T01:00:00.000Z",
+    tracks: makeStandardTracks("chime-pa", "sc-mallet", "sh-fm", "ikst-ep"),
+    notes: [
+      n("m5-1", "trk-lead", 67, 0.0, 1.0, 0.9),
+      n("m5-2", "trk-lead", 71, 1.0, 1.0, 0.92),
+      n("m5-3", "trk-lead", 74, 2.0, 1.0, 0.95),
+      n("m5-4", "trk-lead", 79, 3.0, 1.5, 0.98),
+
+      n("m5-5", "trk-lead", 76, 4.5, 0.75, 0.88),
+      n("m5-6", "trk-lead", 74, 5.25, 0.75, 0.86),
+      n("m5-7", "trk-lead", 71, 6.0, 1.0, 0.9),
+      n("m5-8", "trk-lead", 74, 7.0, 1.0, 0.92),
+
+      n("m5-9", "trk-lead", 79, 8.0, 3.5, 1.0),
+
+      n("m5-h1", "trk-harm", 62, 0.0, 4.0, 0.6),
+      n("m5-h2", "trk-harm", 64, 4.5, 1.5, 0.62),
+      n("m5-h3", "trk-harm", 66, 6.0, 2.0, 0.65),
+      n("m5-h4", "trk-harm", 71, 8.0, 3.5, 0.72),
+
+      n("m5-b1", "trk-bass", 55, 0.0, 4.0, 0.72),
+      n("m5-b2", "trk-bass", 60, 4.5, 1.5, 0.7),
+      n("m5-b3", "trk-bass", 50, 6.0, 2.0, 0.74),
+      n("m5-b4", "trk-bass", 55, 8.0, 3.5, 0.8),
     ],
   },
 ];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateJingleQuality } from "./analyzer";
+import { migrateStarterPresets } from "./idbStorage";
 import {
   parseKaramelSongMetadata,
   parseLibraryPack,
@@ -16,10 +17,34 @@ import { parseSF2 } from "./sf2Parser";
 import { TRAIN_SOUND_BANK_LIST } from "./soundBanks";
 
 describe("Utasen Jingle Studio core", () => {
-  it("exposes 4 distinct Japanese train jingle sound banks", () => {
+  it("exposes 4 distinct Japanese train jingle sound banks with Shinkansen on sc-mallet", () => {
     expect(TRAIN_SOUND_BANK_LIST).toHaveLength(4);
     const ids = new Set(TRAIN_SOUND_BANK_LIST.map((b) => b.id));
     expect(ids).toEqual(new Set(["sh-fm", "sc-mallet", "ikst-ep", "chime-pa"]));
+
+    const shinkansen = STARTER_JINGLES.find(
+      (j) => j.id === "preset-ut04-shinkansen-chime"
+    );
+    expect(shinkansen).toBeDefined();
+    expect(shinkansen!.tracks[0].soundType).toBe("sc-mallet");
+
+    const arrivalBell = STARTER_JINGLES.find(
+      (j) => j.id === "preset-ut05-arrival-bell"
+    );
+    expect(arrivalBell).toBeDefined();
+    expect(arrivalBell!.tracks[0].soundType).toBe("chime-pa");
+
+    // Verify v0.1 untouched Shinkansen preset migrates automatically to sc-mallet
+    const legacyV01 = {
+      ...shinkansen!,
+      updatedAt: "2026-12-11T00:00:00.000Z",
+      tracks: shinkansen!.tracks.map((t, i) =>
+        i === 0 ? { ...t, soundType: "chime-pa" as const } : t
+      ),
+    };
+    const migrated = migrateStarterPresets([legacyV01]);
+    expect(migrated[0].tracks[0].soundType).toBe("sc-mallet");
+    expect(migrated.some((j) => j.id === "preset-ut05-arrival-bell")).toBe(true);
   });
 
   it("round-trips a multi-track jingle through Standard MIDI File (.mid)", () => {

@@ -6,13 +6,17 @@ Compose authentic 5–12 second Japanese train station jingles (*hassha melody /
 
 ---
 
-## Key Features (v0.1)
+## Key Features (v0.2)
 
 - **4 Iconic Train Jingle Sound Types (`駅メロ 4系統`)**:
   1. **`SH-FM` (`JY` Yamanote Green)** — *JR East Classic FM (1989–1996, Gokan Kobo / JR-SH)*: Layered Yamaha `TX81Z` + FM Electric Piano 2 + Crystal shimmer (`smplr` real multi-samples + DX7-style FM offline synth).
-  2. **`SC-MALL` (`JC` Chūō Orange)** — *Sound Canvas Mallet (1993–2005, Toyo Media Links / Teichiku)*: Versilian Community Sample Library (VCSL) hard-mallet Vibraphone + Celesta layer.
+  2. **`SC-MALL` (`JC` Chūō Orange)** — *Shinkansen & SC-88 Mallet (Tokaido/Sanyo Shinkansen, Toyo Media Links, Teichiku)*: Versilian Community Sample Library (VCSL) hard-mallet Vibraphone + Celesta layer.
   3. **`IKST-EP` (`JK` Keihin-Tōhoku Blue)** — *Modern Metro Ensemble (2008–present, Switch / JRE-IKST / Tokyo Metro)*: Yamaha `CP80` electric grand + Marimba + Glockenspiel sheen.
-  4. **`CHIME-PA` (`JO` Osaka Loop Red)** — *Shinkansen & Arrival Bell (Shinkansen / JR West / Keikyu)*: VCSL Tubular Bells + Music Box chime overtones.
+  4. **`CHIME-PA` (`JO` Osaka Loop Red)** — *Arrival & Platform Bell (JR West / Osaka Loop / Keikyu)*: VCSL Tubular Bells + Music Box chime overtones.
+- **Durable Layered Persistence (Survives Reloads & Ready for Karamel)**:
+  - **Option 1 — Browser IndexedDB Auto-Save**: Every edit auto-saves cleanly (debounced 350 ms) along with the last open jingle, song bindings, and uploaded `.sf2` / `.wav` binary assets.
+  - **Option 3 — Local Disk Library Server**: Built into `npm run dev` (Vite middleware) and runnable standalone (`npm run start`) for desktop/executable packaging. Writes real files to disk (`library/library.json`, `library/jingles/<id>.json`, auto-synced `library/jingles/<id>.mid`, and `library/samples/*`), and accepts `--dir /path/to/karamel/.karamel/jingles` to point straight at a Karamel portable library folder.
+  - **Option 5 Seam — Utasen `.kpack` Bridge**: `LibraryStorageManager` automatically detects `window.__UTASEN_KARAMEL_BRIDGE__` when embedded inside a future Karamel Utasen `.kpack`.
 - **Station PA Speaker & Concourse Acoustics**: Toggle between **Studio Clean**, **Platform PA** (authentic Japanese station ceiling-speaker bandpass EQ + platform tile echo IR), and **Concourse Hall** reverb — preserved in both live playback and offline `.wav` export.
 - **Custom `.sf2` SoundFont & `.wav` Sample Support**: Drop any SoundFont2 file (such as *GeneralUser GS*, *FluidR3_GM*, *Roland SC-55/SC-88 SF2*, or *DX7 SF2*) or single `.wav`/`.mp3` chime sample and assign it to any track.
 - **4-Track Piano Roll Composer**:
@@ -57,9 +61,16 @@ Open `http://localhost:5185` in a modern browser.
 ### Scripts
 
 ```bash
-npm run dev      # Start Vite dev server on port 5185
-npm run build    # Type-check and build production bundle
-npm test         # Run Vitest unit suite
+npm run dev      # Start Vite dev server (port 5185) with live local disk persistence (./library)
+npm run build    # Type-check and build production bundle into dist/
+npm run start    # Run standalone server (port 4185) serving dist/ + /api/library/*
+npm test         # Run Vitest unit & disk-storage tests
+```
+
+Run the standalone server against a custom or Karamel library folder:
+
+```bash
+node server/libraryServer.mjs --dir /path/to/karamel/.karamel/jingles --port 4185
 ```
 
 ---

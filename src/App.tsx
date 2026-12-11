@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Database,
   Download,
   FileAudio,
+  HardDrive,
   Keyboard,
   Play,
   Redo2,
@@ -16,10 +18,9 @@ import {
 } from "lucide-react";
 import { evaluateJingleQuality } from "./core/analyzer";
 import {
-  loadLibraryState,
   parseKaramelSongMetadata,
   parseLibraryPack,
-  saveLibraryState,
+  SAMPLE_ASSIGNMENTS,
   serializeLibraryPack,
   type LibraryState,
 } from "./core/libraryStore";
@@ -28,7 +29,7 @@ import {
   importKaramelMelodySnippet,
   importMidiToJingle,
 } from "./core/midiCodec";
-import { createBlankJingle } from "./core/presets";
+import { createBlankJingle, STARTER_JINGLES } from "./core/presets";
 import {
   jingleDurationSeconds,
   NOTE_NAMES,
@@ -43,6 +44,10 @@ import {
   type TrainSoundType,
 } from "./core/schema";
 import { TrainSoundEngine } from "./core/soundEngine";
+import {
+  LibraryStorageManager,
+  type StorageStatus,
+} from "./core/storageAdapter";
 import { LibraryPanel } from "./components/LibraryPanel";
 import { PianoRoll } from "./components/PianoRoll";
 import { SoundBankRack } from "./components/SoundBankRack";
@@ -101,13 +106,26 @@ export function App() {
   }
   const engine = engineRef.current;
 
-  const [library, setLibrary] = useState<LibraryState>(() => loadLibraryState());
-  const [doc, setDoc] = useState<JingleDocument>(() => library.jingles[0]);
+  const storageRef = useRef<LibraryStorageManager | null>(null);
+  if (!storageRef.current) {
+    storageRef.current = new LibraryStorageManager();
+  }
+  const storage = storageRef.current;
+
+  const [library, setLibrary] = useState<LibraryState>(() => ({
+    jingles: STARTER_JINGLES,
+    assignments: SAMPLE_ASSIGNMENTS,
+  }));
+  const [doc, setDoc] = useState<JingleDocument>(() => STARTER_JINGLES[0]);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+  const [storageStatus, setStorageStatus] = useState<StorageStatus>(() =>
+    storage.getStatus()
+  );
   const [undoStack, setUndoStack] = useState<JingleDocument[]>([]);
   const [redoStack, setRedoStack] = useState<JingleDocument[]>([]);
 
   const [activeTrackId, setActiveTrackId] = useState<string>(
-    () => library.jingles[0].tracks[0].id
+    () => STARTER_JINGLES[0].tracks[0].id
   );
   const [snapDivision, setSnapDivision] = useState<number>(4); // 1/16th
   const [loopEnabled, setLoopEnabled] = useState<boolean>(true);
@@ -129,10 +147,72 @@ export function App() {
     return engine.subscribe(() => setEngineTick((v) => v + 1));
   }, [engine]);
 
-  // Persist library on change
+  // Subscribe to storage status (IndexedDB / Local Disk / Karamel bridge)
   useEffect(() => {
-    saveLibraryState(library);
-  }, [library]);
+    return storage.subscribe(setStorageStatus);
+  }, [storage]);
+
+  // Hydrate library, last open jingle, and saved custom .sf2/.wav assets on mount
+  useEffect(() => {
+    let cancelled = false;
+    void storage.init().then(async (snap) => {
+      if (cancelled) return;
+      setLibrary({ jingles: snap.jingles, assignments: snap.assignments });
+      const active =
+        snap.jingles.find((j) => j.id === snap.activeJingleId) ?? snap.jingles[0];
+      if (active) {
+        setDoc(active);
+        setActiveTrackId(active.tracks[0]?.id ?? "trk-lead");
+      }
+
+      // Restore persisted binary SoundFonts & custom WAV samples into engine
+      for (const asset of snap.assets) {
+        try {
+          if (asset.kind === "sf2") {
+            engine.loadSoundFontBuffer(asset.data, asset.name);
+          } else {
+            await engine.loadCustomSampleBuffer(
+              asset.data,
+              asset.name,
+              asset.rootMidi ?? 60,
+              asset.id
+            );
+          }
+        } catch {
+          // Skip corrupted cached asset without blocking startup
+        }
+      }
+      setHydrated(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [engine, storage]);
+
+  // Debounced auto-save: every edit to the current jingle persists automatically to IDB + Disk
+  const skipFirstSaveRef = useRef(true);
+  useEffect(() => {
+    if (!hydrated) return;
+    if (skipFirstSaveRef.current) {
+      skipFirstSaveRef.current = false;
+      return;
+    }
+
+    // Keep library list immediately in sync with the edited document
+    setLibrary((prev) => {
+      const exists = prev.jingles.some((j) => j.id === doc.id);
+      const nextJingles = exists
+        ? prev.jingles.map((j) => (j.id === doc.id ? doc : j))
+        : [doc, ...prev.jingles];
+      return { ...prev, jingles: nextJingles };
+    });
+
+    const handle = window.setTimeout(() => {
+      void storage.saveJingle(doc);
+    }, 350);
+
+    return () => window.clearTimeout(handle);
+  }, [doc, hydrated, storage]);
 
   // Sync PA profile with engine
   useEffect(() => {
@@ -515,6 +595,7 @@ export function App() {
       stopPlayback(true);
       setDoc(imported);
       setActiveTrackId(imported.tracks[0].id);
+      void storage.saveJingle(imported);
       setStatusMessage(`Imported MIDI "${file.name}" (${imported.notes.length} notes)`);
     } catch (err) {
       setStatusMessage(
@@ -548,13 +629,16 @@ export function App() {
         : [doc, ...prev.jingles];
       return { ...prev, jingles: nextJingles };
     });
+    void storage.saveJingle(doc);
     setStatusMessage(`Saved "${doc.title}" to Utasen library`);
   };
 
   const handleLoadJingle = (target: JingleDocument) => {
     stopPlayback(true);
+    void storage.saveJingle(doc);
     setDoc(target);
     setActiveTrackId(target.tracks[0]?.id ?? "trk-lead");
+    void storage.saveActiveJingleId(target.id);
     setStatusMessage(`Loaded ${target.stationCode} · ${target.title}`);
   };
 
@@ -565,21 +649,27 @@ export function App() {
     setDoc(blank);
     setActiveTrackId(blank.tracks[0].id);
     setLibrary((prev) => ({ ...prev, jingles: [blank, ...prev.jingles] }));
+    void storage.saveJingle(blank);
     setStatusMessage(`Created blank jingle UT-${num}`);
   };
 
   const handleDeleteJingle = (id: string) => {
+    let nextAssignments: JingleAssignment[] = [];
     setLibrary((prev) => {
       const next = prev.jingles.filter((j) => j.id !== id);
+      nextAssignments = prev.assignments.filter((a) => a.jingleId !== id);
       if (id === doc.id && next.length > 0) {
         setDoc(next[0]);
         setActiveTrackId(next[0].tracks[0].id);
+        void storage.saveActiveJingleId(next[0].id);
       }
       return {
         jingles: next,
-        assignments: prev.assignments.filter((a) => a.jingleId !== id),
+        assignments: nextAssignments,
       };
     });
+    void storage.deleteJingle(id);
+    void storage.saveAssignments(nextAssignments);
   };
 
   const handleAddAssignment = (
@@ -591,18 +681,26 @@ export function App() {
       id: `asgn-${Date.now().toString(36)}`,
       assignedAt: new Date().toISOString(),
     };
-    setLibrary((prev) => ({
-      ...prev,
-      assignments: [assignment, ...prev.assignments],
-    }));
+    setLibrary((prev) => {
+      const nextAssignments = [assignment, ...prev.assignments];
+      void storage.saveAssignments(nextAssignments);
+      return {
+        ...prev,
+        assignments: nextAssignments,
+      };
+    });
     setStatusMessage(`Bound "${payload.songTitle}" → ${doc.stationCode}`);
   };
 
   const handleDeleteAssignment = (id: string) => {
-    setLibrary((prev) => ({
-      ...prev,
-      assignments: prev.assignments.filter((a) => a.id !== id),
-    }));
+    setLibrary((prev) => {
+      const nextAssignments = prev.assignments.filter((a) => a.id !== id);
+      void storage.saveAssignments(nextAssignments);
+      return {
+        ...prev,
+        assignments: nextAssignments,
+      };
+    });
   };
 
   const handleExportPack = () => {
@@ -620,12 +718,20 @@ export function App() {
     try {
       const text = await file.text();
       const pack = parseLibraryPack(text);
+      const activeId = pack.jingles[0]?.id ?? doc.id;
       setLibrary({ jingles: pack.jingles, assignments: pack.assignments });
       if (pack.jingles[0]) {
-        handleLoadJingle(pack.jingles[0]);
+        stopPlayback(true);
+        setDoc(pack.jingles[0]);
+        setActiveTrackId(pack.jingles[0].tracks[0]?.id ?? "trk-lead");
       }
+      await storage.replaceAll({
+        jingles: pack.jingles,
+        assignments: pack.assignments,
+        activeJingleId: activeId,
+      });
       setStatusMessage(
-        `Imported pack: ${pack.jingles.length} jingles & ${pack.assignments.length} bindings`
+        `Imported & persisted pack: ${pack.jingles.length} jingles & ${pack.assignments.length} bindings`
       );
     } catch (err) {
       setStatusMessage(
@@ -653,10 +759,14 @@ export function App() {
         lineColor: activeTrack.color,
         assignedAt: new Date().toISOString(),
       }));
-      setLibrary((prev) => ({
-        ...prev,
-        assignments: [...created, ...prev.assignments],
-      }));
+      setLibrary((prev) => {
+        const nextAssignments = [...created, ...prev.assignments];
+        void storage.saveAssignments(nextAssignments);
+        return {
+          ...prev,
+          assignments: nextAssignments,
+        };
+      });
       setStatusMessage(`Bound ${created.length} Karamel song(s) to ${doc.stationCode}`);
     } catch (err) {
       setStatusMessage(
@@ -676,6 +786,7 @@ export function App() {
       stopPlayback(true);
       setDoc(snippet);
       setActiveTrackId(snippet.tracks[0].id);
+      void storage.saveJingle(snippet);
       setStatusMessage(
         `Extracted ${snippet.notes.length} vocal motif notes from Karamel melody JSON`
       );
@@ -688,9 +799,19 @@ export function App() {
 
   const handleLoadSF2File = async (file: File) => {
     try {
-      const parsed = await engine.loadSoundFontFile(file);
+      const buffer = await file.arrayBuffer();
+      const name = file.name.replace(/\.sf2$/i, "");
+      const parsed = engine.loadSoundFontBuffer(buffer, name);
+      await storage.saveBinaryAsset({
+        id: "sf2-primary",
+        kind: "sf2",
+        name: parsed.name || name,
+        mimeType: "application/octet-stream",
+        data: buffer,
+        savedAt: new Date().toISOString(),
+      });
       setStatusMessage(
-        `Loaded SoundFont "${parsed.name}" (${parsed.presets.length} presets)`
+        `Loaded & saved SoundFont "${parsed.name}" (${parsed.presets.length} presets)`
       );
     } catch (err) {
       setStatusMessage(
@@ -701,12 +822,25 @@ export function App() {
 
   const handleLoadCustomSampleFile = async (file: File) => {
     try {
-      const sample = await engine.loadCustomSampleFile(file, 60);
+      const buffer = await file.arrayBuffer();
+      const name = file.name.replace(/\.(wav|mp3|ogg|flac|m4a)$/i, "");
+      const sample = await engine.loadCustomSampleBuffer(buffer, name, 60);
+      await storage.saveBinaryAsset({
+        id: sample.id,
+        kind: "sample",
+        name: sample.name,
+        rootMidi: sample.rootMidi,
+        mimeType: file.type || "audio/wav",
+        data: buffer,
+        savedAt: new Date().toISOString(),
+      });
       handleUpdateTrack(activeTrack.id, {
         sourceMode: "sample",
         customSampleId: sample.id,
       });
-      setStatusMessage(`Loaded pitched sample "${sample.name}" on ${activeTrack.name}`);
+      setStatusMessage(
+        `Loaded & saved pitched sample "${sample.name}" on ${activeTrack.name}`
+      );
     } catch (err) {
       setStatusMessage(
         `Sample decode error: ${err instanceof Error ? err.message : String(err)}`
@@ -758,6 +892,37 @@ export function App() {
         </div>
 
         <div className="header-actions">
+          <span
+            className={`status-chip ${storageStatus.saving ? "loading" : storageStatus.mode === "disk+idb" || storageStatus.mode === "karamel-kpack" ? "sampled" : "synth"}`}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "5px 8px",
+            }}
+            title={
+              storageStatus.mode === "disk+idb"
+                ? `Auto-saving JSON + MIDI + samples to local disk (${storageStatus.diskPath}) & IndexedDB`
+                : storageStatus.mode === "karamel-kpack"
+                  ? `Connected to Karamel library (${storageStatus.diskPath})`
+                  : "Auto-saving jingles & samples to browser IndexedDB"
+            }
+          >
+            {storageStatus.mode === "disk+idb" ||
+            storageStatus.mode === "karamel-kpack" ? (
+              <HardDrive size={12} />
+            ) : (
+              <Database size={12} />
+            )}
+            {storageStatus.mode === "karamel-kpack"
+              ? "KARAMEL"
+              : storageStatus.mode === "disk+idb"
+                ? "DISK + IDB"
+                : "BROWSER IDB"}
+            {" · "}
+            {storageStatus.saving ? "SAVING…" : "AUTO-SAVED"}
+          </span>
+
           <select
             className="select-ctrl"
             value={doc.id}

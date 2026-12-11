@@ -669,7 +669,11 @@ export class TrainSoundEngine {
 
   public async loadSoundFontFile(file: File): Promise<ParsedSF2> {
     const buffer = await file.arrayBuffer();
-    const parsed = parseSF2(buffer, file.name.replace(/\.sf2$/i, ""));
+    return this.loadSoundFontBuffer(buffer, file.name.replace(/\.sf2$/i, ""));
+  }
+
+  public loadSoundFontBuffer(buffer: ArrayBuffer, name = "Custom SoundFont"): ParsedSF2 {
+    const parsed = parseSF2(buffer, name);
     this.loadedSF2 = parsed;
     this.sf2BufferCache.clear();
     this.emitChange();
@@ -680,17 +684,34 @@ export class TrainSoundEngine {
     file: File,
     rootMidi = 60
   ): Promise<CustomSampleAsset> {
-    const ctx = this.ensureContext();
     const arr = await file.arrayBuffer();
-    const decoded = await ctx.decodeAudioData(arr);
     const id = `sample-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    return this.loadCustomSampleBuffer(
+      arr,
+      file.name.replace(/\.(wav|mp3|ogg|flac|m4a)$/i, ""),
+      rootMidi,
+      id
+    );
+  }
+
+  public async loadCustomSampleBuffer(
+    buffer: ArrayBuffer,
+    name: string,
+    rootMidi = 60,
+    id?: string
+  ): Promise<CustomSampleAsset> {
+    const ctx = this.ensureContext();
+    // decodeAudioData detaches the passed buffer, so slice a copy first
+    const decoded = await ctx.decodeAudioData(buffer.slice(0));
+    const assetId =
+      id ?? `sample-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const asset: CustomSampleAsset = {
-      id,
-      name: file.name.replace(/\.(wav|mp3|ogg|flac|m4a)$/i, ""),
+      id: assetId,
+      name,
       rootMidi,
       buffer: decoded,
     };
-    this.customSamples.set(id, asset);
+    this.customSamples.set(assetId, asset);
     this.emitChange();
     return asset;
   }

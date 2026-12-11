@@ -47,11 +47,11 @@ export const TRAIN_SOUND_BANKS: Record<TrainSoundType, TrainSoundBankSpec> = {
     id: "sc-mallet",
     code: "SC-MALL",
     lineBadge: "JC",
-    name: "Sound Canvas Mallet",
-    nameJa: "東洋・SC系ビブラフォン",
-    era: "1993–2005 · Toyo Media / Teichiku",
+    name: "Shinkansen & SC-88 Mallet",
+    nameJa: "新幹線・東洋SCビブラフォン",
+    era: "1993–Present · Shinkansen / Toyo Media / Teichiku",
     character:
-      "Warm struck vibraphone blended with delicate celesta chime — nostalgic 90s Sound Canvas GS platform warmth.",
+      "Warm struck vibraphone blended with delicate celesta chime — classic Tokaido/Sanyo Shinkansen in-car chime & 90s Sound Canvas GS warmth.",
     referenceHardware: "Roland SC-88 / VCSL Vibraphone + Celesta",
     color: "#F15A22",
     gmProgram: 11, // Vibraphone
@@ -59,7 +59,7 @@ export const TRAIN_SOUND_BANKS: Record<TrainSoundType, TrainSoundBankSpec> = {
       { kind: "mallet", instrument: "Vibraphone - Hard Mallets", gain: 0.82 },
       { kind: "soundfont", instrument: "celesta", gain: 0.42 },
     ],
-    bestFor: "Lyrical melodies, warm jazz voicings & gentle evening cadences",
+    bestFor: "Shinkansen chimes, lyrical melodies & warm evening cadences",
   },
   "ikst-ep": {
     id: "ikst-ep",
@@ -84,11 +84,11 @@ export const TRAIN_SOUND_BANKS: Record<TrainSoundType, TrainSoundBankSpec> = {
     id: "chime-pa",
     code: "CHIME-PA",
     lineBadge: "JO",
-    name: "Shinkansen & Arrival Bell",
-    nameJa: "新幹線・接近チューブラー",
-    era: "Classic–Present · Shinkansen / JR West / Keikyu",
+    name: "Arrival & Platform Bell",
+    nameJa: "接近・発車チューブラー",
+    era: "Classic–Present · JR West / Osaka Loop / Keikyu",
     character:
-      "Resonant metallic tubular bells with bright chime overtones — regal, high-visibility arrival & departure fanfare.",
+      "Resonant metallic tubular bells with bright chime overtones — regal, high-visibility platform arrival & departure alert.",
     referenceHardware: "VCSL Tubular Bells + Music Box / Door Chime",
     color: "#E0464F",
     gmProgram: 14, // Tubular Bells

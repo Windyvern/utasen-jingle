@@ -84,12 +84,20 @@ export class LibraryStorageManager {
   }
 
   private async probeDiskApi(): Promise<{ ok: boolean; libraryDir?: string }> {
+    if (
+      typeof window !== "undefined" &&
+      window.location.hostname.endsWith(".github.io")
+    ) {
+      return { ok: false };
+    }
     try {
       const res = await fetch(`${this.diskApiBase}/status`, {
         method: "GET",
         cache: "no-store",
       });
       if (!res.ok) return { ok: false };
+      const ct = res.headers.get("content-type") || "";
+      if (!ct.includes("application/json")) return { ok: false };
       const data = (await res.json()) as { ok?: boolean; libraryDir?: string };
       return { ok: Boolean(data.ok), libraryDir: data.libraryDir };
     } catch {

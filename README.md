@@ -51,6 +51,16 @@ During project scoping, we surveyed existing open-source MIDI editors, Web Audio
 
 ## Quick Start
 
+### Online (Zero Install)
+
+Open the GitHub Pages deployment directly in your browser (auto-saves locally in IndexedDB):
+
+- **https://windyvern.github.io/utasen-jingle/**
+
+*(Repository owner one-time setup: in GitHub go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.)*
+
+### Local (with Local Disk Library)
+
 ```bash
 npm install
 npm run dev

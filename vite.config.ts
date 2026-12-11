@@ -34,6 +34,7 @@ function utasenDiskLibraryPlugin() {
 }
 
 export default defineConfig({
+  base: "./",
   plugins: [react(), utasenDiskLibraryPlugin()],
   server: {
     port: 5185,

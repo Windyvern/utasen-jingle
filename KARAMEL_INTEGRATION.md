@@ -113,10 +113,21 @@ export interface JingleMatchRule {
 }
 ```
 
-Resolution at playback time in Karamel / Utasen:
+Resolution at playback or preparation time in Karamel / Utasen (via the `JingleLookupProvider` chain in `src/core/schema.ts`):
 ```text
-song_uid exact binding  ──(miss)──►  highest-priority JingleMatchRule  ──(miss)──►  Utasen default .ogg cue
+song_uid exact binding
+  ──(miss)──► local normalized title/artist + JingleMatchRule
+  ──(miss)──► [future, opt-in] central jingle library lookup (title + artist only)
+  ──(miss)──► [future] on-device chorus-to-jingle generator
+  ──(miss)──► Utasen default .ogg cue
 ```
+
+### Future Opt-In Central / Community Jingle Library (Roadmapped Seam)
+Not implemented today, but anticipated cleanly in `src/core/schema.ts` (`SongLookupKey` + `JingleLookupProvider`):
+- **When it runs:** Only during explicit song preparation or on-demand host "Look up jingle" action — never as a background crawl, and strictly **opt-in / default-off** to align with Karamel's product boundaries.
+- **Privacy boundary:** Sends **only** the song's title and artist (`SongLookupKey`), never library lists, singers, host identity, or audio files.
+- **Lightweight symbolic payload:** Because each jingle is a 2–5 KB `JingleDocument` JSON (MIDI notes + 4-bank sound assignment + PA profile), a future central library needs no audio hosting — Karamel/Utasen caches the JSON locally and synthesizes/renders the `.ogg` locally on the user's computer.
+- **Host authority:** Matches are proposals under Karamel's details rules — a jingle the host manually composed, edited, or refused is never overwritten.
 
 ---
 

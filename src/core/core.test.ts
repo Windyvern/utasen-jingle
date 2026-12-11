@@ -13,6 +13,7 @@ import {
   importMidiToJingle,
 } from "./midiCodec";
 import { createBlankJingle, STARTER_JINGLES } from "./presets";
+import { buildSongLookupKey, normalizeLookupText } from "./schema";
 import { parseSF2 } from "./sf2Parser";
 import { TRAIN_SOUND_BANK_LIST } from "./soundBanks";
 
@@ -133,6 +134,17 @@ describe("Utasen Jingle Studio core", () => {
     expect(refs).toEqual([
       { songUid: "uid-9942", title: "Yamanote Breeze", artist: "Chroma Line" },
     ]);
+
+    // Multilingual lookup key normalization (EN/FR/JP full-width -> NFKC)
+    expect(normalizeLookupText("　東京　Love-Story!! (2024) ")).toBe(
+      "東京 love story 2024"
+    );
+    const key = buildSongLookupKey("ミッドナイト・銀座", "Sakura Chroma", {
+      songUid: "uid-9942",
+    });
+    expect(key.normalizedTitle).toBe("ミッドナイト 銀座");
+    expect(key.normalizedArtist).toBe("sakura chroma");
+    expect(key.songUid).toBe("uid-9942");
   });
 
   it("rejects non-SF2 buffers cleanly in parseSF2", () => {

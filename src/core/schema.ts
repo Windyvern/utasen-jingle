@@ -125,6 +125,92 @@ export interface JingleLibraryPack {
   exportedAt: string;
   jingles: JingleDocument[];
   assignments: JingleAssignment[];
+  /** Optional priority-ordered title/artist/work keyword rules (v0.3+). */
+  matchRules?: JingleMatchRule[];
+}
+
+/**
+ * Normalized privacy-safe song query used by local matchers and any future
+ * opt-in remote/central jingle library lookup during song preparation.
+ * Carries only song title/artist metadata (never user, library, or audio data).
+ */
+export interface SongLookupKey {
+  title: string;
+  artist: string;
+  normalizedTitle: string;
+  normalizedArtist: string;
+  songUid?: string;
+  workTitle?: string;
+}
+
+export interface JingleMatchRule {
+  id: string;
+  name: string;
+  priority: number;
+  match: {
+    titleKeywords?: string[];
+    artistKeywords?: string[];
+    workKeywords?: string[];
+    tags?: string[];
+    bpmRange?: [number, number];
+  };
+  jingleId: string;
+  stationCode?: string;
+  lineColor?: string;
+}
+
+export interface JingleLookupMatch {
+  jingleId: string;
+  confidence: number; // 0..1
+  matchKind:
+    | "song_uid"
+    | "exact-title-artist"
+    | "keyword-rule"
+    | "remote-catalog";
+  source: "local" | "remote";
+  jingle?: JingleDocument;
+  stationCode?: string;
+  lineColor?: string;
+}
+
+/**
+ * Pluggable seam for resolving a song to a jingle during preparation or preview.
+ * Local providers run first; any future central/community remote provider remains
+ * strictly opt-in (default-off) and caches accepted jingles locally.
+ */
+export interface JingleLookupProvider {
+  readonly id: string;
+  readonly kind: "local" | "remote";
+  readonly enabledByDefault: boolean;
+  lookup(query: SongLookupKey): Promise<JingleLookupMatch[]>;
+}
+
+/**
+ * Normalizes multilingual song titles and artist names (EN/FR/JP) into a stable,
+ * punctuation-insensitive lookup token for local rules and future catalog matching.
+ */
+export function normalizeLookupText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function buildSongLookupKey(
+  title: string,
+  artist: string,
+  opts: { songUid?: string; workTitle?: string } = {}
+): SongLookupKey {
+  return {
+    title,
+    artist,
+    normalizedTitle: normalizeLookupText(title),
+    normalizedArtist: normalizeLookupText(artist),
+    songUid: opts.songUid,
+    workTitle: opts.workTitle,
+  };
 }
 
 /**

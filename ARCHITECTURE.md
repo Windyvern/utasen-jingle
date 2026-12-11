@@ -109,3 +109,23 @@ Because both manual compositions and future generated jingles produce the exact 
 - Any computer-generated jingle opens directly in the **Piano Roll** for human polish.
 - The **Library & Karamel Bindings** manager treats manual, assisted, and generated jingles uniformly.
 - Export to `.mid`, `.wav`, and `.utj.json` works unchanged across every phase.
+
+---
+
+## 4. Pluggable Jingle Lookup Chain (`JingleLookupProvider` Seam)
+
+`src/core/schema.ts` defines `SongLookupKey`, `JingleMatchRule`, `JingleLookupMatch`, and `JingleLookupProvider` so resolving a song to its jingle during preparation or playback follows a clean, ordered provider chain without coupling the UI or playback engine to any backend:
+
+```text
+Song Preparation / Pre-Song Cue (title + artist + song_uid)
+   │
+   ├─► 1. Local Exact Binding      (song_uid -> JingleAssignment)
+   ├─► 2. Local Rule Matcher       (normalized title/artist/work -> JingleMatchRule)
+   ├─► 3. Remote Central Library   (FUTURE · strictly opt-in, default-off)
+   │        └─ Sends ONLY normalized title + artist (never library/singer/host data)
+   │        └─ Returns compact JingleDocument JSON (~2–5 KB) -> cached locally
+   ├─► 4. On-Device Generator      (FUTURE · JingleGeneratorPipeline from chorus)
+   └─► 5. Utasen Default .ogg Cue  (guaranteed zero-latency fallback)
+```
+
+Because `JingleDocument` is tiny, self-contained symbolic MIDI/bank JSON (2–5 KB per jingle, no audio binaries), a future central/community jingle library can even be hosted as a static read-only index and synthesized/rendered to `.ogg` locally on the user's machine. Any fetched jingle is cached locally and treated as a host-approvable proposal (never overwriting a host's manual edit or refusal).

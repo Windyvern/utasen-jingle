@@ -79,4 +79,6 @@ Goal: Make personalized jingles effortless across an entire Karamel library whil
 - [ ] **Batch Library Manager**:
   - Library table showing every Karamel song's jingle status (`Unassigned` / `Manual` / `Assisted` / `Auto-Verified` / `Needs Review`), one-click preview, quick swap, and batch export.
 - [ ] **Native Karamel / Utasen Pack Integration**:
-  - Export either lightweight `.utj.json` + `.mid` manifests or pre-rendered `.wav`/`.opus` jingle assets in a pack layout that Karamel's Utasen theme plays automatically on the **Between Songs / Platform Signage** screen (`utasen-signage`) and **Up Next** board right before each song begins.
+  - Export either lightweight `.utj.json` + `.mid` manifests or pre-rendered `.wav`/`.opus`/`.ogg` jingle assets in a pack layout that Karamel's Utasen theme plays automatically on the **Between Songs / Platform Signage** screen (`utasen-signage`) and **Up Next** board right before each song begins.
+- [ ] **Optional Central / Community Jingle Lookup Provider (Opt-In, Default-Off)**:
+  - Plug a remote `JingleLookupProvider` (`src/core/schema.ts`) into song preparation so opted-in hosts can ping a central jingle index by normalized `(title, artist)` only, download matching `JingleDocument` JSON (~2–5 KB), validate it via `evaluateJingleQuality()`, render `.ogg` locally, and cache it offline (respecting manual host edits and refusals).

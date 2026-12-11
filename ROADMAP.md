@@ -24,12 +24,16 @@ This roadmap traces the evolution of `utasen-jingle` from a tactile manual depar
 
 ---
 
-## Phase 2 — v0.3: Karamel Song Analysis & Chorus Motif Extractor
+## Phase 2 — v0.3: Karamel Song Analysis, Keyword Matching & Chorus Motif Extractor
 
-Goal: Connect directly to Karamel's existing per-song artifacts (`song_analysis.json`, `melody.json`, `stems_midi.json`) so composing a song-specific jingle starts from the song's real chorus or signature hook.
+Goal: Connect directly to Karamel's library API & per-song artifacts (`song_analysis.json`, `melody.json`, `stems_midi.json`) so composing works seamlessly across local folders, connected USB drives, and paired shared libraries — and future songs automatically get matching jingles via keyword rules.
 
-- [ ] **Karamel Library Folder Reader (Local Read-Only)**:
-  - Open a Karamel portable export folder (`.karamel/songs/<song_uid>/`) or connect to a local Karamel backend API (opt-in) to browse songs with title, artist, detected BPM, key, and `song_analysis.json` sections (`intro`, `verse`, `chorus`, `bridge`).
+- [ ] **Keyword & Metadata Auto-Matching Rules (`JingleMatchRule`)**:
+  - Define priority-ordered rules matching normalized song title, artist, work (anime/game/film), or tags to jingles so newly added or peer-shared songs immediately get an appropriate jingle before manual assignment.
+- [ ] **Karamel Host API Library Browser (Local + USB + Paired Libraries)**:
+  - Query Karamel's own local API (rather than scraping disk folders directly) so removable drives and paired shared libraries all appear seamlessly with title, artist, `song_uid`, BPM, key, and `song_analysis.json` sections.
+- [ ] **Pre-Rendered `.ogg` Export Cache**:
+  - Emit compact 40–80 KB `.ogg` renders beside each jingle so Utasen Light & Utasen Full can play jingles directly inside Karamel with zero background daemon and zero GPU overhead (see [`KARAMEL_INTEGRATION.md`](./KARAMEL_INTEGRATION.md)).
 - [ ] **Chorus & Hook Candidate Selector**:
   - Rank 2-to-4-bar melodic windows inside the song's chorus (and signature intro/instrumental riff from `stems_midi.json`) by:
     - Repetition across chorus occurrences

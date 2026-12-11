@@ -78,5 +78,6 @@ node server/libraryServer.mjs --dir /path/to/karamel/.karamel/jingles --port 418
 ## Documentation
 
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Core data schemas, audio engine layers, and Karamel integration seams.
+- [`KARAMEL_INTEGRATION.md`](./KARAMEL_INTEGRATION.md) — Audit of Karamel `.kpack` sandbox constraints, Utasen Light vs. Full split, zero-daemon `.ogg` playback, keyword rules, and connected/shared library strategy.
 - [`ROADMAP.md`](./ROADMAP.md) — Multi-phase roadmap from manual composition to automated chorus-to-jingle generation and quality verification.
 - [`samples/README.md`](./samples/README.md) — Guide to loading external `.sf2` SoundFonts and `.wav` station chime samples.

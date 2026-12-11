@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vite/
+*.local
+.DS_Store
+Thumbs.db
+*.sf2
+*.sf3
+*.wav
+!samples/README.md

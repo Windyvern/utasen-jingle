@@ -1,0 +1,29 @@
+{
+  "name": "utasen-jingle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Utasen departure jingle (発車メロディ) MIDI composer, 4-bank train sound engine, and Karamel jingle library manager",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5185",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4185",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@tonejs/midi": "^2.0.28",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "smplr": "^0.16.4"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.8"
+  }
+}

@@ -20,8 +20,11 @@ Compose authentic 5–12 second Japanese train station jingles (*hassha melody /
 - **Station PA Speaker & Concourse Acoustics**: Toggle between **Studio Clean**, **Platform PA** (authentic Japanese station ceiling-speaker bandpass EQ + platform tile echo IR), and **Concourse Hall** reverb — preserved in both live playback and offline `.wav` export.
 - **Custom `.sf2` SoundFont & `.wav` Sample Support**: Drop any SoundFont2 file (such as *GeneralUser GS*, *FluidR3_GM*, *Roland SC-55/SC-88 SF2*, or *DX7 SF2*) or single `.wav`/`.mp3` chime sample and assign it to any track.
 - **4-Track Piano Roll Composer**:
-  - Click to place notes, drag to move/resize, right-click or double-click to erase, ghost notes from other tracks, snap (`1/4`, `1/8`, `1/16`, `1/8T`), undo/redo, transpose, scale highlights (Major, Minor, Pentatonic, Japanese Yo/In scales).
+  - Click to place notes, drag to move/resize, right-click or double-click to erase, **Shift+Click** & **marquee area drag** multi-selection (with group move/resize, `Ctrl+A`, `Ctrl+D` duplicate, `Delete`, and `ArrowUp`/`ArrowDown` transpose), ghost notes from other tracks, snap (`1/4`, `1/8`, `1/16`, `1/8T`), undo/redo, scale highlights (Major, Minor, Pentatonic, Japanese Yo/In scales).
   - Live **QWERTY keyboard** (`Z–M` = C4–B4, `Q–I` = C5–C6) and **Web MIDI hardware keyboard** input.
+- **Karamel Stem Folder Import & Chorus Picker**:
+  - Import a Karamel stem folder (`stems/<id>/` or `.karamel/songs/<uid>/`) directly: reads Karamel's `melody.json` (`[start, end, midi]` tuples), `stem_facts.json` (BPM), `stems_midi.json` (6-stem availability), and `analysis.json`/`song.json` (explicit chorus sections when present).
+  - Automatically ranks repeated chorus/hook candidates via beat-aligned melodic self-similarity, shows a clickable full-song melody ribbon with bar/beat nudging, and lets you audition slices through any of the 4 train sound banks before loading into the Piano Roll.
 - **Live Utasen Departure Board & Fit Check**:
   - Animated Utasen `発車メロディ` 5-line staff preview + live musical quality score (platform duration window, tonic/dominant cadence resolution, harmonic clarity, chime register, and rhythmic density).
 - **Standard MIDI (`.mid`), Offline Stereo `.wav`, & Karamel Library Pack Export**:

@@ -2,11 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Copy,
   Database,
   Download,
   FileAudio,
+  FolderOpen,
   HardDrive,
   Keyboard,
+  MousePointer2,
+  Pencil,
   Play,
   Redo2,
   Repeat,
@@ -17,6 +21,10 @@ import {
   Upload,
 } from "lucide-react";
 import { evaluateJingleQuality } from "./core/analyzer";
+import {
+  parseKaramelStemFolder,
+  type ParsedKaramelFolder,
+} from "./core/chorusExtractor";
 import {
   parseKaramelSongMetadata,
   parseLibraryPack,
@@ -48,6 +56,7 @@ import {
   LibraryStorageManager,
   type StorageStatus,
 } from "./core/storageAdapter";
+import { ChorusPickerModal } from "./components/ChorusPickerModal";
 import { LibraryPanel } from "./components/LibraryPanel";
 import { PianoRoll } from "./components/PianoRoll";
 import { SoundBankRack } from "./components/SoundBankRack";
@@ -127,6 +136,9 @@ export function App() {
   const [activeTrackId, setActiveTrackId] = useState<string>(
     () => STARTER_JINGLES[0].tracks[0].id
   );
+  const [selectedNoteIds, setSelectedNoteIds] = useState<Set<string>>(() => new Set());
+  const [toolMode, setToolMode] = useState<"draw" | "select">("draw");
+  const [importedFolder, setImportedFolder] = useState<ParsedKaramelFolder | null>(null);
   const [snapDivision, setSnapDivision] = useState<number>(4); // 1/16th
   const [loopEnabled, setLoopEnabled] = useState<boolean>(true);
   const [qwertyEnabled, setQwertyEnabled] = useState<boolean>(true);
@@ -137,9 +149,10 @@ export function App() {
   const [activeMidiNotes, setActiveMidiNotes] = useState<Set<number>>(() => new Set());
   const [midiDeviceName, setMidiDeviceName] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>(
-    "Click grid to place notes · Right-click or double-click to erase · Space to play"
+    "Click to add notes · Drag empty area or Shift+Click to multi-select · Del to erase · Space to play"
   );
   const [isExportingWav, setIsExportingWav] = useState<boolean>(false);
+  const preDragDocRef = useRef<JingleDocument | null>(null);
 
   // Engine mirror state
   const [, setEngineTick] = useState(0);
@@ -421,51 +434,6 @@ export function App() {
     return () => stopPlayback(false);
   }, [stopPlayback]);
 
-  // Keyboard shortcuts (Space play/stop, Ctrl+Z/Y undo/redo, QWERTY live piano)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isInput =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT");
-      if (isInput) return;
-
-      if (e.code === "Space") {
-        e.preventDefault();
-        if (playbackRef.current.active) {
-          stopPlayback(false);
-        } else {
-          startPlayback(playheadBeat);
-        }
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) handleRedo();
-        else handleUndo();
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        handleRedo();
-        return;
-      }
-
-      if (qwertyEnabled && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const midi = QWERTY_MIDI_MAP[e.key.toLowerCase()];
-        if (midi !== undefined) {
-          handleAuditionPitch(midi);
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleAuditionPitch, handleRedo, handleUndo, playheadBeat, qwertyEnabled, startPlayback, stopPlayback]);
-
   // Web MIDI API hardware controller listener
   useEffect(() => {
     const nav = navigator as Navigator & {
@@ -505,7 +473,7 @@ export function App() {
     };
   }, [handleAuditionPitch]);
 
-  // Note editing handlers
+  // Note editing handlers (single & multi-selection)
   const handleAddNote = useCallback(
     (midi: number, startBeat: number, durationBeats: number) => {
       const note: JingleNote = {
@@ -521,25 +489,91 @@ export function App() {
     [activeTrack.id, commitDoc]
   );
 
-  const handleUpdateNote = useCallback(
-    (noteId: string, patch: Partial<JingleNote>) => {
-      setDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) => (n.id === noteId ? { ...n, ...patch } : n)),
-      }));
+  const handleBatchUpdateNotes = useCallback(
+    (
+      updates: Array<{ id: string; patch: Partial<JingleNote> }>,
+      commitUndo: boolean
+    ) => {
+      if (commitUndo) {
+        if (preDragDocRef.current) {
+          const snapshot = preDragDocRef.current;
+          preDragDocRef.current = null;
+          setUndoStack((u) => [...u.slice(-39), snapshot]);
+          setRedoStack([]);
+        }
+        return;
+      }
+      if (updates.length === 0) return;
+      const patchMap = new Map(updates.map((u) => [u.id, u.patch]));
+      setDoc((prev) => {
+        if (!preDragDocRef.current) {
+          preDragDocRef.current = prev;
+        }
+        return {
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          notes: prev.notes.map((n) => {
+            const patch = patchMap.get(n.id);
+            return patch ? { ...n, ...patch } : n;
+          }),
+        };
+      });
     },
     []
   );
 
-  const handleDeleteNote = useCallback(
-    (noteId: string) => {
+  const handleDeleteNotes = useCallback(
+    (noteIds: string[]) => {
+      if (noteIds.length === 0) return;
+      const removeSet = new Set(noteIds);
       commitDoc((prev) => ({
         ...prev,
-        notes: prev.notes.filter((n) => n.id !== noteId),
+        notes: prev.notes.filter((n) => !removeSet.has(n.id)),
       }));
+      setSelectedNoteIds((prev) => {
+        const next = new Set(prev);
+        for (const id of noteIds) next.delete(id);
+        return next;
+      });
+      if (noteIds.length > 1) {
+        setStatusMessage(`Deleted ${noteIds.length} selected notes`);
+      }
     },
     [commitDoc]
   );
+
+  const handleDuplicateSelected = useCallback(() => {
+    const selected = doc.notes.filter(
+      (n) => n.trackId === activeTrack.id && selectedNoteIds.has(n.id)
+    );
+    if (selected.length === 0) return;
+
+    const minStart = Math.min(...selected.map((n) => n.startBeat));
+    const maxEnd = Math.max(...selected.map((n) => n.startBeat + n.durationBeats));
+    const shift = Math.max(0.5, maxEnd - minStart);
+    const maxBeat = totalBeats(doc);
+
+    const clones: JingleNote[] = [];
+    selected.forEach((n, idx) => {
+      const nextStart = n.startBeat + shift;
+      if (nextStart >= maxBeat) return;
+      clones.push({
+        ...n,
+        id: `dup-${Date.now().toString(36)}-${idx}`,
+        startBeat: nextStart,
+        durationBeats: Math.min(n.durationBeats, maxBeat - nextStart),
+      });
+    });
+
+    if (clones.length === 0) {
+      setStatusMessage("No room after selection to duplicate — extend Length (bars).");
+      return;
+    }
+
+    commitDoc((prev) => ({ ...prev, notes: [...prev.notes, ...clones] }));
+    setSelectedNoteIds(new Set(clones.map((c) => c.id)));
+    setStatusMessage(`Duplicated ${clones.length} note${clones.length > 1 ? "s" : ""}`);
+  }, [activeTrack.id, commitDoc, doc, selectedNoteIds]);
 
   const handleUpdateTrack = useCallback(
     (trackId: string, patch: Partial<JingleTrack>) => {
@@ -553,19 +587,23 @@ export function App() {
 
   const handleTransposeActiveTrack = useCallback(
     (semitones: number) => {
+      const hasSel = selectedNoteIds.size > 0;
       commitDoc((prev) => ({
         ...prev,
-        notes: prev.notes.map((n) =>
-          n.trackId === activeTrack.id
-            ? { ...n, midi: Math.max(36, Math.min(96, n.midi + semitones)) }
-            : n
-        ),
+        notes: prev.notes.map((n) => {
+          if (n.trackId !== activeTrack.id) return n;
+          if (hasSel && !selectedNoteIds.has(n.id)) return n;
+          return { ...n, midi: Math.max(36, Math.min(96, n.midi + semitones)) };
+        }),
       }));
+      const targetLabel = hasSel
+        ? `${selectedNoteIds.size} selected note${selectedNoteIds.size > 1 ? "s" : ""}`
+        : activeTrack.name;
       setStatusMessage(
-        `Transposed ${activeTrack.name} by ${semitones > 0 ? `+${semitones}` : semitones} semitones`
+        `Transposed ${targetLabel} by ${semitones > 0 ? `+${semitones}` : semitones} semitones`
       );
     },
-    [activeTrack.id, activeTrack.name, commitDoc]
+    [activeTrack.id, activeTrack.name, commitDoc, selectedNoteIds]
   );
 
   const handleClearActiveTrack = useCallback(() => {
@@ -573,11 +611,139 @@ export function App() {
       ...prev,
       notes: prev.notes.filter((n) => n.trackId !== activeTrack.id),
     }));
+    setSelectedNoteIds(new Set());
     setStatusMessage(`Cleared notes on ${activeTrack.name}`);
   }, [activeTrack.id, activeTrack.name, commitDoc]);
 
-  // Export / Import MIDI & WAV
+  // Keyboard shortcuts (Space play/stop, Ctrl+Z/Y undo/redo, Ctrl+A/D, Del, Arrows, QWERTY piano)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT");
+      if (isInput) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (playbackRef.current.active) {
+          stopPlayback(false);
+        } else {
+          startPlayback(playheadBeat);
+        }
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        const allIds = docRef.current.notes
+          .filter((n) => n.trackId === activeTrack.id)
+          .map((n) => n.id);
+        setSelectedNoteIds(new Set(allIds));
+        setStatusMessage(`Selected ${allIds.length} notes on ${activeTrack.name}`);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        handleDuplicateSelected();
+        return;
+      }
+
+      if (e.key === "Escape" && selectedNoteIds.size > 0) {
+        e.preventDefault();
+        setSelectedNoteIds(new Set());
+        return;
+      }
+
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedNoteIds.size > 0
+      ) {
+        e.preventDefault();
+        handleDeleteNotes(Array.from(selectedNoteIds));
+        return;
+      }
+
+      if (
+        (e.key === "ArrowUp" || e.key === "ArrowDown") &&
+        selectedNoteIds.size > 0
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 12 : 1;
+        handleTransposeActiveTrack(e.key === "ArrowUp" ? step : -step);
+        return;
+      }
+
+      if (qwertyEnabled && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const midi = QWERTY_MIDI_MAP[e.key.toLowerCase()];
+        if (midi !== undefined) {
+          handleAuditionPitch(midi);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    activeTrack.id,
+    activeTrack.name,
+    handleAuditionPitch,
+    handleDeleteNotes,
+    handleDuplicateSelected,
+    handleRedo,
+    handleTransposeActiveTrack,
+    handleUndo,
+    playheadBeat,
+    qwertyEnabled,
+    selectedNoteIds,
+    startPlayback,
+    stopPlayback,
+  ]);
+
+  // Export / Import MIDI, WAV & Karamel Stem Folder
   const midiImportRef = useRef<HTMLInputElement | null>(null);
+  const folderImportRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImportKaramelFolder = async (fileList: FileList) => {
+    try {
+      const inputs = Array.from(fileList).map((f) => ({
+        name: f.name,
+        relativePath: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
+        text: () => f.text(),
+      }));
+      const parsed = await parseKaramelStemFolder(inputs);
+      if (parsed.vocalNotes.length === 0) {
+        setStatusMessage(
+          `No vocal notes found in "${parsed.folderName}". Make sure melody.json or stems_midi.json exists in the folder.`
+        );
+        return;
+      }
+      stopPlayback(false);
+      setImportedFolder(parsed);
+      setStatusMessage(
+        `Scanned "${parsed.folderName}" (${parsed.bpm} BPM · ${parsed.candidates.length} chorus candidates)`
+      );
+    } catch (err) {
+      setStatusMessage(
+        `Stem folder import failed: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  };
 
   const handleExportMidi = () => {
     const bytes = exportJingleToMidi(doc);
@@ -595,6 +761,7 @@ export function App() {
       stopPlayback(true);
       setDoc(imported);
       setActiveTrackId(imported.tracks[0].id);
+      setSelectedNoteIds(new Set());
       void storage.saveJingle(imported);
       setStatusMessage(`Imported MIDI "${file.name}" (${imported.notes.length} notes)`);
     } catch (err) {
@@ -638,6 +805,7 @@ export function App() {
     void storage.saveJingle(doc);
     setDoc(target);
     setActiveTrackId(target.tracks[0]?.id ?? "trk-lead");
+    setSelectedNoteIds(new Set());
     void storage.saveActiveJingleId(target.id);
     setStatusMessage(`Loaded ${target.stationCode} · ${target.title}`);
   };
@@ -648,6 +816,7 @@ export function App() {
     const blank = createBlankJingle(`Station Jingle ${num}`, `UT-${num}`);
     setDoc(blank);
     setActiveTrackId(blank.tracks[0].id);
+    setSelectedNoteIds(new Set());
     setLibrary((prev) => ({ ...prev, jingles: [blank, ...prev.jingles] }));
     void storage.saveJingle(blank);
     setStatusMessage(`Created blank jingle UT-${num}`);
@@ -661,6 +830,7 @@ export function App() {
       if (id === doc.id && next.length > 0) {
         setDoc(next[0]);
         setActiveTrackId(next[0].tracks[0].id);
+        setSelectedNoteIds(new Set());
         void storage.saveActiveJingleId(next[0].id);
       }
       return {
@@ -724,6 +894,7 @@ export function App() {
         stopPlayback(true);
         setDoc(pack.jingles[0]);
         setActiveTrackId(pack.jingles[0].tracks[0]?.id ?? "trk-lead");
+        setSelectedNoteIds(new Set());
       }
       await storage.replaceAll({
         jingles: pack.jingles,
@@ -786,6 +957,7 @@ export function App() {
       stopPlayback(true);
       setDoc(snippet);
       setActiveTrackId(snippet.tracks[0].id);
+      setSelectedNoteIds(new Set());
       void storage.saveJingle(snippet);
       setStatusMessage(
         `Extracted ${snippet.notes.length} vocal motif notes from Karamel melody JSON`
@@ -938,6 +1110,29 @@ export function App() {
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            className="btn"
+            onClick={() => folderImportRef.current?.click()}
+            title="Import a Karamel stem folder (e.g. stems/37) to pick the chorus & BPM"
+          >
+            <FolderOpen size={14} />
+            Stem Folder
+          </button>
+          <input
+            ref={folderImportRef}
+            type="file"
+            multiple
+            hidden
+            {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+            onChange={(e) => {
+              if (e.target.files && e.target.files.length > 0) {
+                void handleImportKaramelFolder(e.target.files);
+              }
+              e.target.value = "";
+            }}
+          />
 
           <button
             type="button"
@@ -1117,7 +1312,10 @@ export function App() {
           paProfile={doc.paProfile}
           loadedSF2={engine.getLoadedSF2()}
           customSamples={engine.getCustomSamples()}
-          onSelectTrack={setActiveTrackId}
+          onSelectTrack={(id) => {
+            setActiveTrackId(id);
+            setSelectedNoteIds(new Set());
+          }}
           onUpdateTrack={handleUpdateTrack}
           onPreviewBank={(st: TrainSoundType) => engine.previewBank(st)}
           onToggleRealSamples={(enabled) => engine.setUseRealSamples(enabled)}
@@ -1143,7 +1341,37 @@ export function App() {
                 style={{ background: activeTrack.color }}
               />
               <strong style={{ fontSize: 12.5 }}>{activeTrack.name}</strong>
-              <span className="ctrl-label" style={{ marginLeft: 8 }}>
+
+              <div style={{ display: "inline-flex", gap: 3, marginLeft: 4 }}>
+                <button
+                  type="button"
+                  className={`btn ${toolMode === "draw" ? "btn-active" : ""}`}
+                  style={{ padding: "4px 8px", fontSize: 11.5 }}
+                  onClick={() => setToolMode("draw")}
+                  title="Draw mode: click to place note, drag empty space to marquee-select"
+                >
+                  <Pencil size={12} />
+                  Draw
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${toolMode === "select" ? "btn-active" : ""}`}
+                  style={{ padding: "4px 8px", fontSize: 11.5 }}
+                  onClick={() => setToolMode("select")}
+                  title="Select mode: drag area or Shift+Click to multi-select notes"
+                >
+                  <MousePointer2 size={12} />
+                  Select
+                </button>
+              </div>
+
+              {selectedNoteIds.size > 0 && (
+                <span className="status-chip loading">
+                  {selectedNoteIds.size} SELECTED
+                </span>
+              )}
+
+              <span className="ctrl-label" style={{ marginLeft: 4 }}>
                 Snap
               </span>
               <select
@@ -1177,11 +1405,37 @@ export function App() {
               >
                 <Redo2 size={13} />
               </button>
+              {selectedNoteIds.size > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={handleDuplicateSelected}
+                    title="Duplicate selected notes (Ctrl+D)"
+                  >
+                    <Copy size={13} />
+                    Dup
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => handleDeleteNotes(Array.from(selectedNoteIds))}
+                    title="Delete selected notes (Del)"
+                  >
+                    <Trash2 size={13} />
+                    Del ({selectedNoteIds.size})
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className="btn"
                 onClick={() => handleTransposeActiveTrack(-1)}
-                title="Transpose active track down 1 semitone"
+                title={
+                  selectedNoteIds.size > 0
+                    ? "Transpose selected notes down 1 semitone (Down arrow)"
+                    : "Transpose active track down 1 semitone"
+                }
               >
                 <ArrowDown size={13} />
                 -1
@@ -1190,7 +1444,11 @@ export function App() {
                 type="button"
                 className="btn"
                 onClick={() => handleTransposeActiveTrack(1)}
-                title="Transpose active track up 1 semitone"
+                title={
+                  selectedNoteIds.size > 0
+                    ? "Transpose selected notes up 1 semitone (Up arrow)"
+                    : "Transpose active track up 1 semitone"
+                }
               >
                 <ArrowUp size={13} />
                 +1
@@ -1199,7 +1457,11 @@ export function App() {
                 type="button"
                 className="btn"
                 onClick={() => handleTransposeActiveTrack(12)}
-                title="Transpose active track up 1 octave"
+                title={
+                  selectedNoteIds.size > 0
+                    ? "Transpose selected notes up 1 octave (Shift+Up)"
+                    : "Transpose active track up 1 octave"
+                }
               >
                 +Oct
               </button>
@@ -1210,7 +1472,7 @@ export function App() {
                 title="Clear all notes from active track"
               >
                 <Trash2 size={13} />
-                Clear Track
+                Clear
               </button>
             </div>
           </div>
@@ -1222,9 +1484,12 @@ export function App() {
             playheadBeat={playheadBeat}
             isPlaying={isPlaying}
             activeMidiNotes={activeMidiNotes}
+            selectedNoteIds={selectedNoteIds}
+            toolMode={toolMode}
+            onChangeSelection={setSelectedNoteIds}
             onAddNote={handleAddNote}
-            onUpdateNote={handleUpdateNote}
-            onDeleteNote={handleDeleteNote}
+            onBatchUpdateNotes={handleBatchUpdateNotes}
+            onDeleteNotes={handleDeleteNotes}
             onAuditionPitch={handleAuditionPitch}
             onSeekBeat={(beat) => {
               const clamped = Math.max(0, Math.min(beatsTotal, beat));
@@ -1275,10 +1540,30 @@ export function App() {
               onImportPackFile={(f) => void handleImportPackFile(f)}
               onImportKaramelSongFile={(f) => void handleImportKaramelSongFile(f)}
               onImportKaramelMelodyFile={(f) => void handleImportKaramelMelodyFile(f)}
+              onImportKaramelFolder={(files) => void handleImportKaramelFolder(files)}
             />
           )}
         </aside>
       </div>
+
+      {importedFolder && (
+        <ChorusPickerModal
+          folder={importedFolder}
+          engine={engine}
+          onClose={() => setImportedFolder(null)}
+          onConfirm={(motifDoc) => {
+            stopPlayback(true);
+            setDoc(motifDoc);
+            setActiveTrackId(motifDoc.tracks[0].id);
+            setSelectedNoteIds(new Set());
+            setImportedFolder(null);
+            void storage.saveJingle(motifDoc);
+            setStatusMessage(
+              `Loaded chorus motif "${motifDoc.title}" (${motifDoc.notes.length} notes · ${motifDoc.bpm} BPM)`
+            );
+          }}
+        />
+      )}
 
       {/* Bottom Utasen Safety Line Status Bar */}
       <footer className="platform-footer">

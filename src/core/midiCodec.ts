@@ -1,4 +1,5 @@
 import { Midi } from "@tonejs/midi";
+import { parseKaramelNotes } from "./chorusExtractor";
 import {
   JINGLE_SCHEMA_VERSION,
   type JingleDocument,
@@ -170,16 +171,6 @@ export function importMidiToJingle(
   };
 }
 
-interface KaramelMelodyNote {
-  midi?: number;
-  pitch?: number;
-  start?: number;
-  start_sec?: number;
-  end?: number;
-  end_sec?: number;
-  duration?: number;
-}
-
 /**
  * Forward-compatibility bridge: imports a Karamel `melody.json` or `stems_midi.json` snippet
  * (extracting a window starting at `offsetSec` for `windowBars` bars) as a starting motif.
@@ -206,16 +197,17 @@ export function importKaramelMelodySnippet(
   const windowSec = lengthBars * beatsPerBar * secPerBeat;
   const offsetSec = Math.max(0, opts.offsetSec ?? 0);
 
-  let rawNotes: KaramelMelodyNote[] = [];
+  let rawList: unknown = [];
   if (Array.isArray(rawJson.notes)) {
-    rawNotes = rawJson.notes as KaramelMelodyNote[];
+    rawList = rawJson.notes;
   } else if (
     rawJson.tracks &&
     typeof rawJson.tracks === "object" &&
-    Array.isArray((rawJson.tracks as Record<string, { notes?: KaramelMelodyNote[] }>).vocals?.notes)
+    Array.isArray((rawJson.tracks as Record<string, { notes?: unknown }>).vocals?.notes)
   ) {
-    rawNotes = (rawJson.tracks as Record<string, { notes: KaramelMelodyNote[] }>).vocals.notes;
+    rawList = (rawJson.tracks as Record<string, { notes: unknown }>).vocals.notes;
   }
+  const timedNotes = parseKaramelNotes(rawList);
 
   const leadBank = TRAIN_SOUND_BANKS["sh-fm"];
   const track: JingleTrack = {
@@ -232,10 +224,8 @@ export function importKaramelMelodySnippet(
   };
 
   const notes: JingleNote[] = [];
-  for (const rn of rawNotes) {
-    const startSec = rn.start ?? rn.start_sec ?? 0;
-    const endSec = rn.end ?? rn.end_sec ?? startSec + (rn.duration ?? 0.25);
-    const midiVal = Math.round(rn.midi ?? rn.pitch ?? 60);
+  for (const rn of timedNotes) {
+    const { startSec, endSec, midi: midiVal } = rn;
     if (startSec < offsetSec || startSec >= offsetSec + windowSec) continue;
 
     const startBeat = Math.round(((startSec - offsetSec) / secPerBeat) * 4) / 4;
@@ -255,7 +245,7 @@ export function importKaramelMelodySnippet(
       midi: chimeMidi,
       startBeat,
       durationBeats,
-      velocity: 0.85,
+      velocity: rn.velocity,
     });
   }
 

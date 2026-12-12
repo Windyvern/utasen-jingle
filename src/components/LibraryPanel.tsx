@@ -25,6 +25,7 @@ interface LibraryPanelProps {
   onImportPackFile: (file: File) => void;
   onImportKaramelSongFile: (file: File) => void;
   onImportKaramelMelodyFile: (file: File) => void;
+  onImportKaramelFolder: (files: FileList) => void;
 }
 
 const LINE_COLORS = [
@@ -49,6 +50,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   onImportPackFile,
   onImportKaramelSongFile,
   onImportKaramelMelodyFile,
+  onImportKaramelFolder,
 }) => {
   const [songUid, setSongUid] = useState("");
   const [songTitle, setSongTitle] = useState("");
@@ -58,6 +60,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   const packInputRef = useRef<HTMLInputElement | null>(null);
   const karamelSongRef = useRef<HTMLInputElement | null>(null);
   const karamelMelodyRef = useRef<HTMLInputElement | null>(null);
+  const karamelFolderRef = useRef<HTMLInputElement | null>(null);
 
   const handleAssignSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -291,6 +294,16 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               Import Pack
             </button>
           </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ justifyContent: "center", fontSize: 12 }}
+            onClick={() => karamelFolderRef.current?.click()}
+            title="Select a Karamel stem folder (e.g. stems/37) to detect chorus & BPM"
+          >
+            <FolderPlus size={13} />
+            Import Karamel Stem Folder
+          </button>
           <div style={{ display: "flex", gap: 6 }}>
             <button
               type="button"
@@ -308,10 +321,24 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               onClick={() => karamelMelodyRef.current?.click()}
               title="Extract a starter motif from Karamel melody.json or stems_midi.json"
             >
-              Motif from melody.json
+              Single melody.json
             </button>
           </div>
         </div>
+
+        <input
+          ref={karamelFolderRef}
+          type="file"
+          multiple
+          hidden
+          {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+          onChange={(e) => {
+            if (e.target.files && e.target.files.length > 0) {
+              onImportKaramelFolder(e.target.files);
+            }
+            e.target.value = "";
+          }}
+        />
 
         <input
           ref={packInputRef}

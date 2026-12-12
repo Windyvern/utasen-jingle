@@ -24,23 +24,23 @@ This roadmap traces the evolution of `utasen-jingle` from a tactile manual depar
 
 ---
 
-## Phase 2 — v0.3: Karamel Song Analysis, Keyword Matching & Chorus Motif Extractor
+## Phase 2 — v0.3: Karamel Stem Folder Import, Chorus Picker & Keyword Matching *(In Progress)*
 
-Goal: Connect directly to Karamel's library API & per-song artifacts (`song_analysis.json`, `melody.json`, `stems_midi.json`) so composing works seamlessly across local folders, connected USB drives, and paired shared libraries — and future songs automatically get matching jingles via keyword rules.
+Goal: Connect directly to Karamel's stem folders, library API & per-song artifacts (`melody.json`, `stem_facts.json`, `stems_midi.json`, `analysis.json`) so composing works seamlessly across local folders, connected USB drives, and paired shared libraries — and future songs automatically get matching jingles via keyword rules.
 
+- [x] **Karamel Stem Folder Import & Chorus Picker (Step A)**:
+  - Import an entire Karamel stem directory (`stems/<id>/` or `.karamel/songs/<uid>/`) directly via folder picker.
+  - Parse Karamel's real compact tuple format (`[start, end, midi]` in `melody.json` and `[start, end, midi, vel]` in `stems_midi.json`), extract accurate BPM from `stem_facts.json`, estimate key/scale via Krumhansl-Schmuckler, and detect whether 6-stem MIDI or audio is present.
+  - Rank chorus & hook candidates from explicit Karamel `analysis.json`/`song.json` sections when present, or automatically via beat-aligned melodic self-similarity + upper-register scan when lyrics sections aren't in the folder.
+  - Interactive **Chorus Picker Modal** with full-song clickable melody ribbon, bar/beat nudge controls, sound bank selector, and live audition before loading into the Piano Roll.
+- [x] **Multi-Selection Piano Roll Editing**:
+  - `Shift+Click` to toggle notes and marquee area drag to box-select notes; group move, group resize (single Undo commit), `Ctrl+A`, `Ctrl+D` duplicate, `Delete`/`Backspace`, and `ArrowUp`/`ArrowDown` (+ `Shift` for octave) transpose on the selection.
 - [ ] **Keyword & Metadata Auto-Matching Rules (`JingleMatchRule`)**:
   - Define priority-ordered rules matching normalized song title, artist, work (anime/game/film), or tags to jingles so newly added or peer-shared songs immediately get an appropriate jingle before manual assignment.
 - [ ] **Karamel Host API Library Browser (Local + USB + Paired Libraries)**:
   - Query Karamel's own local API (rather than scraping disk folders directly) so removable drives and paired shared libraries all appear seamlessly with title, artist, `song_uid`, BPM, key, and `song_analysis.json` sections.
 - [ ] **Pre-Rendered `.ogg` Export Cache**:
   - Emit compact 40–80 KB `.ogg` renders beside each jingle so Utasen Light & Utasen Full can play jingles directly inside Karamel with zero background daemon and zero GPU overhead (see [`KARAMEL_INTEGRATION.md`](./KARAMEL_INTEGRATION.md)).
-- [ ] **Chorus & Hook Candidate Selector**:
-  - Rank 2-to-4-bar melodic windows inside the song's chorus (and signature intro/instrumental riff from `stems_midi.json`) by:
-    - Repetition across chorus occurrences
-    - Pitch contour memorability (clear arc, singable intervals, non-monotone)
-    - Phrase boundary alignment (starts on downbeat/anacrusis, ends near bar boundary)
-- [ ] **Interactive Motif Previewer**:
-  - Audition top 3 candidate motifs directly through the 4 train sound banks before importing the chosen motif into the Piano Roll for manual editing.
 
 ---
 
@@ -51,12 +51,13 @@ Goal: Transform a raw extracted vocal/instrumental motif into a genuinely idioma
 - [ ] **Motif Condensation & Rhythm Simplification**:
   - Snap micro-timed vocal pitch tracks (`melody.json`) into clean chime rhythms (`1/8` and `1/16` grid), removing rapid vocal vibrato/ornaments that blur on station chimes.
   - Compress or trim phrases cleanly to the **5–12 second** Utasen boarding window.
-- [ ] **Idiomatic Hassha Harmonization**:
-  - Infer functional chord progression from Karamel's `bass` + `piano`/`guitar` stems in `stems_midi.json`.
-  - Generate companion tracks automatically:
-    - Track 2 (`Harmony / Arp`): shimmering third/sixth voicings or JR-SH-style broken-chord sparkle.
-    - Track 3 (`Chord / Bass`): clean open fifths / root-motion foundation.
-    - Track 4 (`Bell Accent`): final cadence tubular bell / glockenspiel punctuation.
+- [ ] **Three-Tier Support-Instrument & Harmony Generation Cascade**:
+  1. **Tier 1 — 6-Stem Harmony Extraction (*Idea A*, Preferred when available)**: When `stems_midi.json` contains 6-stem instrument tracks (`bass`, `piano`, `guitar`, `other`), infer the song's true functional chord progression and bass root motion over the chorus slice and map them cleanly into Hassha companion tracks:
+     - Track 2 (`Harmony / Arp`): shimmering third/sixth voicings or JR-SH-style broken-chord sparkle.
+     - Track 3 (`Chord / Bass`): clean open fifths / root-motion foundation from the `bass` stem.
+     - Track 4 (`Bell Accent`): downbeat & final-cadence tubular bell / glockenspiel punctuation.
+  2. **Tier 2 — On-Demand Chorus-Slice 6-Stem Extraction via Karamel Processor**: In the integrated Karamel product, if a song does not yet have 6-stem outputs, ask the Karamel processor to run 6-stem separation + MIDI extraction **only on the selected 6–12 second chorus slice** (fast, lightweight, no full-song re-separation), then feed those extracted chorus stems into Tier 1 (*Idea A*).
+  3. **Tier 3 — Algorithmic Melody-to-Chord Fallback (*Idea B*)**: When 6-stems are unavailable (e.g., standalone browser mode with only `melody.json`), run a deterministic Krumhansl-Schmuckler + Viterbi chord-progression and idiomatic Hassha arranger directly from the vocal melody.
 - [ ] **Resolved Station Cadence Generator**:
   - Real songs often loop mid-phrase after a chorus bar; append or adjust the final 2–4 beats into a clean resolved station cadence (`V7 -> I`, `IV -> I`, or bright JR-SH ascending tonic arpeggio).
 - [ ] **Song-to-Sound-Bank Matching**:
